@@ -1,0 +1,22 @@
+# Build outputs
+release/
+bin/
+obj/
+*.exe
+*.zip
+
+# IDE
+.vs/
+.idea/
+
+# Node (web - future)
+node_modules/
+
+# Flutter (mobile - future)
+.dart_tool/
+build/
+.flutter-plugins
+
+# OS
+Thumbs.db
+.DS_Store

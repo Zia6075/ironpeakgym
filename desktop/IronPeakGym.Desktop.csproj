@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <AssemblyName>IronPeakGym</AssemblyName>
+    <RootNamespace>IronPeakGym.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <AssemblyTitle>IRON PEAK GYM — Fitness Management</AssemblyTitle>
+    <Product>IRON PEAK GYM</Product>
+    <Company>IRON PEAK GYM</Company>
+    <Version>1.0.7</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2478.35" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\web\dashboard-prototype.html" Link="web\dashboard-prototype.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- Dashboard EXE ke andar embed (single-file ke liye zaroori) -->
+    <EmbeddedResource Include="..\web\dashboard-prototype.html" Link="web\dashboard-prototype.html" />
+  </ItemGroup>
+
+</Project>
