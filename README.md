@@ -1,0 +1,42 @@
+# 🏋️ IRON PEAK GYM — Fitness Management Software
+
+**Current Version:** v1.0.1
+**Build Combination:** C# .NET 10 + PostgreSQL + Next.js + Flutter + WebView2 Desktop
+
+## Project Structure
+
+```
+iron-peak-gym/
+├── backend/     → .NET 10 Web API (v1.0.2 se)
+├── desktop/     → PC Software / EXE (v1.0.7 se)
+├── web/         → Luxury Dashboard (Next.js) — prototype ready
+├── mobile/      → Flutter App (v1.0.8 se)
+├── docs/        → Documentation
+├── version.txt  → Current version (auto-update check)
+└── PROJECT-RULES.md → Versioning + ZIP + GitHub rules
+```
+
+## Version History
+
+| Version | Date | Changes |
+|---|---|---|
+| v1.0.1 | 2026-12-22 | Project scaffold, rules, build/push setup scripts |
+| v1.0.2 | 2026-12-23 | Luxury dashboard final — real photo avatars, gym background, IRON PEAK GYM branding |
+| v1.0.3 | 2026-12-23 | EXE fix — dashboard embedded in EXE (single-file, no external file needed) |
+| v1.0.4 | 2026-12-23 | Pakistani version — PKR currency (Rs/Lac), Pakistani names & photos, lighter glass effect, new gym background |
+| v1.0.5 | 2026-12-23 | Client presentation — user's gym photo background, 3D tilt cards, colorful accents, Sora/Inter fonts, entrance animations |
+| v1.0.6 | 2026-12-23 | Fixes — build file-lock retry (ZipArchiveHelper), white-screen fix (async fonts + dark WebView2 bg), luxury polish v2 |
+| v1.0.7 | 2026-12-23 | Animated light lines (Grok design) — moving diagonal streaks, gold/blue beams, traveling light sweep |
+| v1.0.8 | 2026-12-23 | Backend API — JWT auth, members CRUD, auto member codes, case-insensitive search, stats — live tested |
+| v1.0.9 | 2026-12-23 | One-click system — EXE auto-starts API in background, dashboard served by API, live login/stats/Members module from dashboard |
+| v1.0.10 | 2026-12-23 | Instant fixes — parallel API+WebView2 start, 127.0.0.1 (no IPv6 delay), port fallback, instant auto-login, API error log |
+| v1.0.11 | 2026-12-23 | English-only UI (zero Roman Urdu in product/docs) + instant login (warm connection, no data wait) |
+| v2.0.1 | 2026-12-23 | Windows installer (Inno Setup: wizard + shortcuts + Control Panel uninstall) + D:\GYM BACKUP data home (auto-create, hourly snapshots, survives Windows reinstall) + DB decision: SQLite |
+| v2.0.2 | 2026-12-24 | Installer compile fix (MyAppVersion identifier + literal D: paths) + Inno Setup license verified for commercial use |
+
+## Rules
+
+Har version `PROJECT-RULES.md` ke mutabiq:
+- Sequence: 1.0.1 → 1.0.10 → 2.0.1 → ...
+- ZIP: `IRON-PEAK-GYM-v{VERSION}-source.zip`
+- GitHub: every version gets a git tag + Release
