@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <AssemblyName>IronPeakGym</AssemblyName>
+    <RootNamespace>IronPeakGym.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <AssemblyTitle>IRON PEAK GYM — Fitness Management</AssemblyTitle>
+    <Product>IRON PEAK GYM</Product>
+    <Company>IRON PEAK GYM</Company>
+    <Version>2.0.15</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Non-Windows par build enable (CI/testing) — Windows par asar nahi -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Splash logo (WPF resource) -->
+    <Resource Include="logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2478.35" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- API background mein EXE ke saath chalti hai (one-click system) -->
+    <ProjectReference Include="..\backend\Gym.Api\Gym.Api.csproj" />
+    <None Include="..\backend\Gym.Api\appsettings.json" Link="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\web\dashboard-prototype.html" Link="web\dashboard-prototype.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- Dashboard EXE ke andar embed (single-file ke liye zaroori) -->
+    <EmbeddedResource Include="..\web\dashboard-prototype.html" Link="web\dashboard-prototype.html" />
+  </ItemGroup>
+
+</Project>

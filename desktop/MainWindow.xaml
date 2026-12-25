@@ -1,0 +1,40 @@
+<Window x:Class="IronPeakGym.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="IRON PEAK GYM — Fitness Management"
+        Height="820" Width="1400"
+        MinHeight="600" MinWidth="1000"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        Background="#0A0A0B">
+    <Grid>
+        <wv2:WebView2 x:Name="Browser" />
+
+        <!-- Branded splash: shows on the very first frame (no black screen),
+             collapses as soon as the dashboard navigation completes -->
+        <Grid x:Name="Splash" Background="#0A0A0B">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Image Source="logo.png" Width="180" Height="180"
+                       HorizontalAlignment="Center"/>
+                <TextBlock x:Name="StartHint" Text="Starting..."
+                           HorizontalAlignment="Center" FontSize="13"
+                           Foreground="#7A7A76" Margin="0,26,0,0" Opacity="0.4">
+                    <TextBlock.Triggers>
+                        <EventTrigger RoutedEvent="TextBlock.Loaded">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                     From="0.3" To="1"
+                                                     Duration="0:0:0.6"
+                                                     AutoReverse="True"
+                                                     RepeatBehavior="Forever"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </TextBlock.Triggers>
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
