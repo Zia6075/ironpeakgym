@@ -1,0 +1,372 @@
+<Window x:Class="IronPeakGym.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="IRON PEAK GYM"
+        Width="1280" Height="800"
+        WindowStartupLocation="CenterScreen"
+        WindowState="Maximized"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True">
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="230"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ================= SIDEBAR ================= -->
+    <Border Grid.Column="0" Background="#0E0E10" BorderBrush="#1F1F23" BorderThickness="0,0,1,0">
+      <DockPanel Margin="16,18">
+        <StackPanel DockPanel.Dock="Top">
+          <Image Source="/logo.png" Width="104" Height="104" HorizontalAlignment="Center"
+                 RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="IRON PEAK GYM" FontSize="18.5" FontWeight="SemiBold"
+                     Foreground="{StaticResource GoldBrush}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+          <TextBlock Text="&amp; FITNESS" FontSize="12.5" Foreground="{StaticResource MutedBrush}"
+                     HorizontalAlignment="Center" Margin="0,2,0,22"/>
+
+          <Button Content="Dashboard" Style="{StaticResource NavBtn}" Click="NavDash_Click"/>
+          <Button Content="Members" Style="{StaticResource NavBtn}" Click="NavMembers_Click"/>
+          <Button Content="Attendance" Style="{StaticResource NavBtn}" Foreground="{StaticResource MutedBrush}" Click="Soon_Click"/>
+          <Button Content="Billing" Style="{StaticResource NavBtn}" Foreground="{StaticResource MutedBrush}" Click="Soon_Click"/>
+          <Button Content="Trainers" Style="{StaticResource NavBtn}" Foreground="{StaticResource MutedBrush}" Click="Soon_Click"/>
+          <Button Content="Reports" Style="{StaticResource NavBtn}" Foreground="{StaticResource MutedBrush}" Click="Soon_Click"/>
+        </StackPanel>
+
+        <Button x:Name="UserBtn" DockPanel.Dock="Bottom" Style="{StaticResource GhostBtn}"
+                HorizontalContentAlignment="Left" Click="UserBtn_Click"
+                ToolTip="Click to log out">
+          <StackPanel>
+            <TextBlock x:Name="UserName" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
+            <TextBlock Text="Click to log out" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+          </StackPanel>
+        </Button>
+      </DockPanel>
+    </Border>
+
+    <!-- ================= CONTENT ================= -->
+    <Grid Grid.Column="1">
+
+      <!-- DASHBOARD -->
+      <Grid x:Name="DashboardView" Margin="28">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Dashboard" FontSize="26" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" Text="Live overview of your gym" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,20"/>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,24">
+          <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                  CornerRadius="12" Padding="22,16" Margin="0,0,16,0" MinWidth="220">
+            <StackPanel>
+              <TextBlock Text="TOTAL MEMBERS" FontSize="11.5" Foreground="{StaticResource MutedBrush}"/>
+              <TextBlock x:Name="KpiTotal" Text="0" FontSize="34" FontWeight="Bold" Foreground="{StaticResource GoldLightBrush}"/>
+            </StackPanel>
+          </Border>
+          <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                  CornerRadius="12" Padding="22,16" MinWidth="220">
+            <StackPanel>
+              <TextBlock Text="ACTIVE MEMBERS" FontSize="11.5" Foreground="{StaticResource MutedBrush}"/>
+              <TextBlock x:Name="KpiActive" Text="0" FontSize="34" FontWeight="Bold" Foreground="{StaticResource GreenBrush}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="3">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,0,0,10">
+            <TextBlock Text="Recent Members" FontSize="16" FontWeight="SemiBold"/>
+            <Button Content="View All" Style="{StaticResource GhostBtn}" DockPanel.Dock="Right"
+                    HorizontalAlignment="Right" Click="NavMembers_Click"/>
+          </DockPanel>
+          <DataGrid x:Name="RecentGrid" Grid.Row="1"
+                    AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                    CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="None"
+                    Background="{StaticResource PanelBrush}" RowBackground="#121214"
+                    AlternatingRowBackground="#0F0F11" Foreground="{StaticResource TextBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                    ColumnHeaderStyle="{StaticResource ColHdr}" CellStyle="{StaticResource Cell}"
+                    SelectionMode="Single" FontSize="13.5">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="" Width="52">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Grid Width="34" Height="34" HorizontalAlignment="Left" Margin="4,0,0,0">
+                      <Ellipse Fill="{StaticResource GoldBrush}"/>
+                      <TextBlock Text="{Binding Initials}" Foreground="{StaticResource BgBrush}" FontWeight="Bold"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Ellipse>
+                        <Ellipse.Fill>
+                          <ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/>
+                        </Ellipse.Fill>
+                      </Ellipse>
+                    </Grid>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Member Name" Binding="{Binding Name}" Width="*"/>
+              <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="90"/>
+              <DataGridTextColumn Header="Membership" Binding="{Binding Plan}" Width="120"/>
+              <DataGridTextColumn Header="Expiry" Binding="{Binding Expiry}" Width="120"/>
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </Grid>
+
+      <!-- MEMBERS LIST -->
+      <Grid x:Name="MembersView" Margin="28" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,16">
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="All Members" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock x:Name="MembersCount" FontSize="15" Foreground="{StaticResource MutedBrush}"
+                       VerticalAlignment="Bottom" Margin="10,0,0,3"/>
+          </StackPanel>
+          <Button Content="+ Add Member" Style="{StaticResource GoldBtn}" DockPanel.Dock="Right"
+                  HorizontalAlignment="Right" Click="AddMember_Click"/>
+          <TextBox x:Name="SearchBox" Width="300" Margin="0,0,14,0" HorizontalAlignment="Right"
+                   DockPanel.Dock="Right" TextChanged="SearchBox_TextChanged"
+                   ToolTip="Search by name, CNIC, phone, code or locker"/>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+          <DataGrid x:Name="MembersGrid"
+                    AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                    CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="None"
+                    Background="{StaticResource PanelBrush}" RowBackground="#121214"
+                    AlternatingRowBackground="#0F0F11" Foreground="{StaticResource TextBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                    ColumnHeaderStyle="{StaticResource ColHdr}" CellStyle="{StaticResource Cell}"
+                    SelectionMode="Single" FontSize="13.5">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="" Width="52">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Grid Width="34" Height="34" HorizontalAlignment="Left" Margin="4,0,0,0">
+                      <Ellipse Fill="{StaticResource GoldBrush}"/>
+                      <TextBlock Text="{Binding Initials}" Foreground="{StaticResource BgBrush}" FontWeight="Bold"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Ellipse>
+                        <Ellipse.Fill>
+                          <ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/>
+                        </Ellipse.Fill>
+                      </Ellipse>
+                    </Grid>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="90"/>
+              <DataGridTextColumn Header="Full Name" Binding="{Binding Name}" Width="*"/>
+              <DataGridTextColumn Header="CNIC" Binding="{Binding Cnic}" Width="150"/>
+              <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130"/>
+              <DataGridTextColumn Header="Membership" Binding="{Binding Plan}" Width="110"/>
+              <DataGridTextColumn Header="Expiry" Binding="{Binding Expiry}" Width="110"/>
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80"/>
+              <DataGridTemplateColumn Header="" Width="80">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button Content="Edit" Style="{StaticResource GhostBtn}" Padding="10,4"
+                            Click="Edit_Click"/>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock x:Name="EmptyText" Text="No members found" Foreground="{StaticResource MutedBrush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" Visibility="Collapsed"/>
+        </Grid>
+      </Grid>
+
+      <!-- ADD / EDIT MEMBER (glass form over the gym photo) -->
+      <Grid x:Name="FormView" Visibility="Collapsed">
+        <Grid.Background>
+          <ImageBrush ImageSource="/form-bg.jpg" Stretch="UniformToFill"/>
+        </Grid.Background>
+        <Border Background="#B80C0C0E">
+          <Grid Margin="36,28">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Margin="0,0,0,18">
+              <TextBlock x:Name="FormTitle" Text="New Member Registration" FontSize="24" FontWeight="SemiBold"/>
+            </DockPanel>
+
+            <Grid Grid.Row="1" Margin="0,0,0,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="28"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+
+              <!-- Profile photo card -->
+              <Border Grid.Column="0" Background="#2214141A" BorderBrush="#33FFFFFF" BorderThickness="1"
+                      CornerRadius="16" Padding="18" VerticalAlignment="Top">
+                <StackPanel HorizontalAlignment="Center">
+                  <TextBlock Text="PROFILE PHOTO" FontSize="11.5" FontWeight="SemiBold"
+                             Foreground="{StaticResource GoldBrush}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                  <Border x:Name="PhotoBorder" Width="200" Height="200" CornerRadius="100"
+                          BorderBrush="#88C9A227" BorderThickness="2" Background="#14FFFFFF"
+                          Cursor="Hand" ClipToBounds="True" MouseLeftButtonUp="Photo_Click"
+                          ToolTip="Click to upload photo">
+                    <Grid>
+                      <TextBlock x:Name="PhotoHint" Text="+ Upload&#x0A;Photo" TextAlignment="Center"
+                                 Foreground="{StaticResource MutedBrush}" FontSize="14"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Image x:Name="PhotoPreview" Stretch="UniformToFill" Visibility="Collapsed"/>
+                    </Grid>
+                  </Border>
+                  <Button Content="Remove photo" Style="{StaticResource GhostBtn}" Margin="0,14,0,0"
+                          HorizontalAlignment="Center" Click="RemovePhoto_Click"/>
+                </StackPanel>
+              </Border>
+
+              <!-- Receipt fields -->
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="20"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="FULL NAME *" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FName"/>
+                </StackPanel>
+                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,12">
+                  <TextBlock Text="CNIC * (35202-1234567-1)" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FCnic" MaxLength="15"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="PHONE *" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FPhone" MaxLength="20"/>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,12">
+                  <TextBlock Text="JOINING DATE" Style="{StaticResource Lbl}"/>
+                  <DatePicker x:Name="FJoin" SelectedDateChanged="Join_Changed" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="MEMBERSHIP PLAN" Style="{StaticResource Lbl}"/>
+                  <ComboBox x:Name="PlanBox" SelectionChanged="Plan_Changed"/>
+                </StackPanel>
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,12">
+                  <TextBlock Text="EXPIRY DATE (AUTO)" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FExpiry" IsReadOnly="True"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="AMOUNT PAID (Rs)" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FAmount"/>
+                </StackPanel>
+                <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,0,12">
+                  <TextBlock Text="PAYMENT METHOD" Style="{StaticResource Lbl}"/>
+                  <ComboBox x:Name="PayBox"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="RECEIVED BY" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FReceived"/>
+                </StackPanel>
+                <StackPanel Grid.Row="4" Grid.Column="2" Margin="0,0,0,12">
+                  <TextBlock Text="LOCKER NO" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FLocker"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="5" Grid.Column="0" Margin="0,0,0,12">
+                  <TextBlock Text="RUNNING MACHINE (minutes)" Style="{StaticResource Lbl}"/>
+                  <ComboBox x:Name="RunBox"/>
+                </StackPanel>
+                <StackPanel x:Name="StatusRow" Grid.Row="5" Grid.Column="2" Margin="0,0,0,12" Visibility="Collapsed">
+                  <TextBlock Text="STATUS" Style="{StaticResource Lbl}"/>
+                  <ComboBox x:Name="StatusBox"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="6" Grid.ColumnSpan="3">
+                  <TextBlock Text="ADDRESS" Style="{StaticResource Lbl}"/>
+                  <TextBox x:Name="FAddress" MaxLength="200"/>
+                </StackPanel>
+              </Grid>
+            </Grid>
+
+            <TextBlock x:Name="FormError" Grid.Row="2" Foreground="{StaticResource RedBrush}" FontSize="13"
+                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+            <DockPanel Grid.Row="4" Margin="0,14,0,0">
+              <Button x:Name="SaveBtn" Content="Save Member" Style="{StaticResource GoldBtn}" Padding="28,12"
+                      DockPanel.Dock="Right" Click="Save_Click" IsDefault="True"/>
+              <Button Content="Cancel" Style="{StaticResource GhostBtn}" Padding="22,11" Margin="0,0,12,0"
+                      DockPanel.Dock="Right" Click="Cancel_Click" IsCancel="True"/>
+            </DockPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- ================= LOGIN (covers whole window) ================= -->
+    <Grid x:Name="LoginView" Grid.ColumnSpan="2">
+      <Grid.Background>
+        <ImageBrush ImageSource="/login-bg.jpg" Stretch="UniformToFill"/>
+      </Grid.Background>
+      <Border Background="#CC050506"/>
+      <Border Width="400" Background="#CC0E0E10" BorderBrush="#33C9A227" BorderThickness="1"
+              CornerRadius="16" Padding="34,30" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel>
+          <Image Source="/logo.png" Width="110" Height="110" HorizontalAlignment="Center"
+                 RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="IRON PEAK GYM" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource GoldBrush}"
+                     HorizontalAlignment="Center" Margin="0,10,0,0"/>
+          <TextBlock Text="&amp; FITNESS" FontSize="12.5" Foreground="{StaticResource MutedBrush}"
+                     HorizontalAlignment="Center" Margin="0,2,0,24"/>
+
+          <TextBlock Text="USERNAME" Style="{StaticResource Lbl}"/>
+          <TextBox x:Name="LoginUser" Margin="0,0,0,14"/>
+          <TextBlock Text="PASSWORD" Style="{StaticResource Lbl}"/>
+          <PasswordBox x:Name="LoginPass" Margin="0,0,0,8" KeyDown="LoginPass_KeyDown"/>
+          <TextBlock x:Name="LoginError" Foreground="{StaticResource RedBrush}" FontSize="13" Margin="0,4,0,8"
+                     TextWrapping="Wrap" MinHeight="18"/>
+          <Button x:Name="LoginBtn" Content="Login" Style="{StaticResource GoldBtn}" Height="44"
+                  Click="Login_Click" IsDefault="True" Margin="0,4,0,0"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- ================= TOAST ================= -->
+    <Border x:Name="ToastBorder" Grid.ColumnSpan="2" Visibility="Collapsed"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,28"
+            Background="#17171A" BorderBrush="{StaticResource GoldBrush}" BorderThickness="4,0,0,0"
+            CornerRadius="6" Padding="18,12" MaxWidth="460">
+      <TextBlock x:Name="ToastText" FontSize="14" TextWrapping="Wrap"/>
+    </Border>
+  </Grid>
+</Window>

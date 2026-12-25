@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+#region WPF-ONLY
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+#endregion
+using Gym.Api.Auth;
+using Gym.Api.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace IronPeakGym.Desktop;
+
+// Data layer for the WPF app: direct EF Core calls (no HTTP, no browser).
+public static class Store
+{
+    public static readonly string[] Plans = { "Monthly", "3 Months", "6 Months", "Year" };
+    public static readonly string[] Payments = { "Cash", "Bank Transfer", "JazzCash", "EasyPaisa" };
+    public static readonly int[] RunMinutes = { 0, 15, 30, 60 };
+    public static readonly string[] Statuses = { "active", "inactive" };
+
+    private static readonly Regex CnicRx = new(@"^\d{5}-\d{7}-\d$");
+
+    // ---------- startup: data home, schema, upgrades, admin seed ----------
+    public static void Initialize()
+    {
+        DataHome.MigrateLegacy(new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() });
+
+        using var db = NewDb();
+        db.Database.EnsureCreated();
+        AuthService.SeedAdminAsync(db).GetAwaiter().GetResult();
+
+        var conn = (SqliteConnection)db.Database.GetDbConnection();
+        conn.Open();
+        void EnsureCol(string name, string ddl)
+        {
+            using var chk = conn.CreateCommand();
+            chk.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('Members') WHERE name = '{name}'";
+            if (Convert.ToInt64(chk.ExecuteScalar()) == 0)
+            {
+                using var alt = conn.CreateCommand();
+                alt.CommandText = $"ALTER TABLE Members ADD COLUMN {ddl}";
+                alt.ExecuteNonQuery();
+            }
+        }
+        EnsureCol("Address", "\"Address\" TEXT");
+        EnsureCol("JoiningDate", "\"JoiningDate\" TEXT");
+        EnsureCol("ExpiryDate", "\"ExpiryDate\" TEXT");
+        EnsureCol("MembershipType", "\"MembershipType\" TEXT");
+        EnsureCol("AmountPaid", "\"AmountPaid\" TEXT DEFAULT '0'");
+        EnsureCol("PaymentMethod", "\"PaymentMethod\" TEXT");
+        EnsureCol("ReceivedBy", "\"ReceivedBy\" TEXT");
+        EnsureCol("LockerNo", "\"LockerNo\" TEXT");
+        EnsureCol("RunningMinutes", "\"RunningMinutes\" INTEGER NOT NULL DEFAULT 0");
+        using var fix = conn.CreateCommand();
+        fix.CommandText = "UPDATE Members SET AmountPaid = '0' WHERE AmountPaid IS NULL";
+        fix.ExecuteNonQuery();
+    }
+
+    public static GymDbContext NewDb()
+    {
+        var opt = new DbContextOptionsBuilder<GymDbContext>()
+            .UseSqlite($"Data Source={DataHome.DbPath}")
+            .Options;
+        return new GymDbContext(opt);
+    }
+
+    public static bool CheckPassword(GymDbContext db, string username, string password, out string fullName)
+    {
+        var u = db.Users.AsNoTracking().FirstOrDefault(x => x.Username == username && x.IsActive);
+        fullName = u?.FullName ?? "";
+        return u != null && AuthService.VerifyPassword(password, u.PasswordHash);
+    }
+
+    // ---------- queries ----------
+    public static (int Total, int Active) Stats(GymDbContext db) =>
+        (db.Members.Count(), db.Members.Count(m => m.Status == "active"));
+
+    public static List<Member> Recent(GymDbContext db, int take) =>
+        db.Members.AsNoTracking().OrderByDescending(m => m.JoinedAt).Take(take).ToList();
+
+    public static List<Member> Search(GymDbContext db, string? q, int limit = 500)
+    {
+        var query = db.Members.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var s = q.Trim().ToLower();
+            query = query.Where(m =>
+                m.FullName.ToLower().Contains(s) ||
+                m.Cnic.ToLower().Contains(s) ||
+                (m.Phone ?? "").Contains(s) ||
+                m.MemberCode.ToLower().Contains(s) ||
+                (m.LockerNo ?? "").ToLower().Contains(s));
+        }
+        return query.OrderByDescending(m => m.JoinedAt).Take(limit).ToList();
+    }
+
+    // ---------- input model + validation ----------
+    public sealed class MemberInput
+    {
+        public string FullName { get; set; } = "";
+        public string Cnic { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string Address { get; set; } = "";
+        public DateOnly JoiningDate { get; set; }
+        public DateOnly ExpiryDate { get; set; }
+        public string Plan { get; set; } = "Monthly";
+        public decimal Amount { get; set; }
+        public string Payment { get; set; } = "Cash";
+        public string ReceivedBy { get; set; } = "";
+        public string Locker { get; set; } = "";
+        public int RunMinutes { get; set; }
+        public string? PhotoUrl { get; set; }
+        public string Status { get; set; } = "active";
+    }
+
+    public static string? Validate(MemberInput i)
+    {
+        if (string.IsNullOrWhiteSpace(i.FullName)) return "Full name is required";
+        if (!CnicRx.IsMatch(i.Cnic)) return "CNIC format must be 35202-1234567-1";
+        if (string.IsNullOrWhiteSpace(i.Phone)) return "Phone number is required";
+        if (!Plans.Contains(i.Plan)) return "Choose a valid membership plan";
+        if (!RunMinutes.Contains(i.RunMinutes)) return "Running machine minutes must be 0, 15, 30 or 60";
+        if (i.Amount < 0) return "Amount paid cannot be negative";
+        return null;
+    }
+
+    public static string? Duplicate(GymDbContext db, MemberInput i, Guid? editId)
+    {
+        var ex = editId ?? Guid.Empty;
+        if (db.Members.Any(m => m.Phone == i.Phone && m.Id != ex))
+            return "This phone number is already registered";
+        if (db.Members.Any(m => m.Cnic == i.Cnic && m.Id != ex))
+            return "This CNIC is already registered";
+        return null;
+    }
+
+    public static int MonthsFor(string plan) => plan switch
+    {
+        "3 Months" => 3,
+        "6 Months" => 6,
+        "Year" => 12,
+        _ => 1,
+    };
+
+    // ---------- writes ----------
+    public static Member Create(GymDbContext db, MemberInput i)
+    {
+        var max = 0;
+        foreach (var c in db.Members.Select(m => m.MemberCode).ToList())
+        {
+            if (int.TryParse(c.Replace("GYM-", ""), out var v) && v > max) max = v;
+        }
+        var m = new Member
+        {
+            Id = Guid.NewGuid(),
+            MemberCode = $"GYM-{max + 1:0000}",
+            JoinedAt = DateTime.UtcNow,
+        };
+        Apply(m, i);
+        db.Members.Add(m);
+        db.SaveChanges();
+        return m;
+    }
+
+    public static void Update(GymDbContext db, Guid id, MemberInput i)
+    {
+        var m = db.Members.Find(id) ?? throw new InvalidOperationException("Member not found");
+        Apply(m, i);
+        db.SaveChanges();
+    }
+
+    private static void Apply(Member m, MemberInput i)
+    {
+        m.FullName = i.FullName.Trim();
+        m.Cnic = i.Cnic.Trim();
+        m.Phone = i.Phone.Trim();
+        m.Address = string.IsNullOrWhiteSpace(i.Address) ? null : i.Address.Trim();
+        m.JoiningDate = i.JoiningDate;
+        m.ExpiryDate = i.ExpiryDate;
+        m.MembershipType = i.Plan;
+        m.AmountPaid = i.Amount;
+        m.PaymentMethod = i.Payment;
+        m.ReceivedBy = string.IsNullOrWhiteSpace(i.ReceivedBy) ? null : i.ReceivedBy.Trim();
+        m.LockerNo = string.IsNullOrWhiteSpace(i.Locker) ? null : i.Locker.Trim();
+        m.RunningMinutes = i.RunMinutes;
+        m.PhotoUrl = i.PhotoUrl;
+        m.Status = i.Status;
+    }
+
+#region WPF-ONLY
+    // ---------- photos ----------
+    // Profile photo: square center crop, 400x400 JPEG q80, stored as data URI (same as before)
+    public static string PhotoFromFile(string path)
+    {
+        var src = new BitmapImage();
+        src.BeginInit();
+        src.UriSource = new Uri(path, UriKind.Absolute);
+        src.CacheOption = BitmapCacheOption.OnLoad;
+        src.EndInit();
+        src.Freeze();
+
+        var side = Math.Min(src.PixelWidth, src.PixelHeight);
+        var crop = new CroppedBitmap(src, new Int32Rect((src.PixelWidth - side) / 2, (src.PixelHeight - side) / 2, side, side));
+        var scaled = new TransformedBitmap(crop, new ScaleTransform(400.0 / side, 400.0 / side));
+        var enc = new JpegBitmapEncoder { QualityLevel = 80 };
+        enc.Frames.Add(BitmapFrame.Create(scaled));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        return "data:image/jpeg;base64," + Convert.ToBase64String(ms.ToArray());
+    }
+
+    public static ImageSource? Image(string? dataUri, int decodeWidth)
+    {
+        if (string.IsNullOrEmpty(dataUri)) return null;
+        var comma = dataUri.IndexOf(',');
+        if (comma < 0) return null;
+        try
+        {
+            var bytes = Convert.FromBase64String(dataUri[(comma + 1)..]);
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.StreamSource = new MemoryStream(bytes);
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = decodeWidth;
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // Small avatar cache so re-searching the list does not re-decode every photo
+    private static readonly Dictionary<Guid, (int Len, ImageSource? Img)> _thumbs = new();
+
+    public static ImageSource? Thumb(Guid id, string? data)
+    {
+        var len = data?.Length ?? 0;
+        if (_thumbs.TryGetValue(id, out var c) && c.Len == len) return c.Img;
+        var img = Image(data, 80);
+        _thumbs[id] = (len, img);
+        return img;
+    }
+#endregion
+}
+
+#region WPF-ONLY
+// One row in a grid (plain values, ready for binding)
+public sealed class MemberRow
+{
+    public Guid Id { get; init; }
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Cnic { get; init; } = "";
+    public string Phone { get; init; } = "";
+    public string Plan { get; init; } = "";
+    public string Expiry { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string Initials { get; init; } = "";
+    public ImageSource? Photo { get; init; }
+
+    public static MemberRow From(Member m) => new()
+    {
+        Id = m.Id,
+        Code = m.MemberCode,
+        Name = m.FullName,
+        Cnic = m.Cnic,
+        Phone = m.Phone ?? "",
+        Plan = m.MembershipType ?? "",
+        Expiry = m.ExpiryDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? "-",
+        Status = char.ToUpperInvariant(m.Status[0]) + m.Status[1..],
+        Initials = string.Concat(
+            (m.FullName ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Take(2).Select(w => w[0])).ToUpperInvariant(),
+        Photo = Store.Thumb(m.Id, m.PhotoUrl),
+    };
+}
+
+#endregion
