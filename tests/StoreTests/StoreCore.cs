@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Gym.Api.Auth;
+using Gym.Api.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace IronPeakGym.Desktop;
+
+// Data layer for the WPF app: direct EF Core calls (no HTTP, no browser).
+public static class Store
+{
+    public static readonly string[] Plans = { "Monthly", "3 Months", "6 Months", "Year" };
+    public static readonly string[] Payments = { "Cash", "Bank Transfer", "JazzCash", "EasyPaisa" };
+    public static readonly int[] RunMinutes = { 0, 15, 30, 60 };
+    public static readonly string[] Statuses = { "active", "inactive" };
+
+    private static readonly Regex CnicRx = new(@"^\d{5}-\d{7}-\d$");
+
+    // ---------- startup: data home, schema, upgrades, admin seed ----------
+    public static void Initialize()
+    {
+        DataHome.MigrateLegacy(new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() });
+
+        using var db = NewDb();
+        db.Database.EnsureCreated();
+        AuthService.SeedAdminAsync(db).GetAwaiter().GetResult();
+
+        var conn = (SqliteConnection)db.Database.GetDbConnection();
+        conn.Open();
+        void EnsureCol(string name, string ddl)
+        {
+            using var chk = conn.CreateCommand();
+            chk.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('Members') WHERE name = '{name}'";
+            if (Convert.ToInt64(chk.ExecuteScalar()) == 0)
+            {
+                using var alt = conn.CreateCommand();
+                alt.CommandText = $"ALTER TABLE Members ADD COLUMN {ddl}";
+                alt.ExecuteNonQuery();
+            }
+        }
+        EnsureCol("Address", "\"Address\" TEXT");
+        EnsureCol("JoiningDate", "\"JoiningDate\" TEXT");
+        EnsureCol("ExpiryDate", "\"ExpiryDate\" TEXT");
+        EnsureCol("MembershipType", "\"MembershipType\" TEXT");
+        EnsureCol("AmountPaid", "\"AmountPaid\" TEXT DEFAULT '0'");
+        EnsureCol("PaymentMethod", "\"PaymentMethod\" TEXT");
+        EnsureCol("ReceivedBy", "\"ReceivedBy\" TEXT");
+        EnsureCol("LockerNo", "\"LockerNo\" TEXT");
+        EnsureCol("RunningMinutes", "\"RunningMinutes\" INTEGER NOT NULL DEFAULT 0");
+        using var fix = conn.CreateCommand();
+        fix.CommandText = "UPDATE Members SET AmountPaid = '0' WHERE AmountPaid IS NULL";
+        fix.ExecuteNonQuery();
+    }
+
+    public static GymDbContext NewDb()
+    {
+        var opt = new DbContextOptionsBuilder<GymDbContext>()
+            .UseSqlite($"Data Source={DataHome.DbPath}")
+            .Options;
+        return new GymDbContext(opt);
+    }
+
+    public static bool CheckPassword(GymDbContext db, string username, string password, out string fullName)
+    {
+        var u = db.Users.AsNoTracking().FirstOrDefault(x => x.Username == username && x.IsActive);
+        fullName = u?.FullName ?? "";
+        return u != null && AuthService.VerifyPassword(password, u.PasswordHash);
+    }
+
+    // ---------- queries ----------
+    public static (int Total, int Active) Stats(GymDbContext db) =>
+        (db.Members.Count(), db.Members.Count(m => m.Status == "active"));
+
+    public sealed class DashboardData
+    {
+        public int Total;
+        public int ActiveMemberships;
+        public decimal MonthlyIncome;
+        public int ExpiringCount;
+        public List<(string Label, decimal Amount)> Revenue = new();
+        public List<Member> Expiring = new();
+    }
+
+    // Real numbers only: membership dates, amounts paid. (No attendance table exists yet.)
+    public static DashboardData Dashboard(GymDbContext db)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var limit = today.AddDays(14);
+        var rows = db.Members.AsNoTracking()
+            .Select(m => new { m.Id, m.Status, m.JoiningDate, m.ExpiryDate, m.AmountPaid })
+            .ToList();
+
+        var d = new DashboardData { Total = rows.Count };
+        d.ActiveMemberships = rows.Count(r => r.Status == "active" && (r.ExpiryDate == null || r.ExpiryDate >= today));
+        d.MonthlyIncome = rows
+            .Where(r => r.JoiningDate is { } j && j.Year == today.Year && j.Month == today.Month)
+            .Sum(r => r.AmountPaid);
+
+        var expiring = rows
+            .Where(r => r.Status == "active" && r.ExpiryDate is { } e && e >= today && e <= limit)
+            .OrderBy(r => r.ExpiryDate).ToList();
+        d.ExpiringCount = expiring.Count;
+        var ids = expiring.Take(5).Select(r => r.Id).ToList();
+        d.Expiring = db.Members.AsNoTracking().Where(m => ids.Contains(m.Id)).ToList()
+            .OrderBy(m => m.ExpiryDate).ToList();
+
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        for (int i = 6; i >= 0; i--)
+        {
+            var mo = thisMonth.AddMonths(-i);
+            var sum = rows
+                .Where(r => r.JoiningDate is { } j && j.Year == mo.Year && j.Month == mo.Month)
+                .Sum(r => r.AmountPaid);
+            d.Revenue.Add((mo.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture), sum));
+        }
+        return d;
+    }
+
+    public static List<Member> Recent(GymDbContext db, int take) =>
+        db.Members.AsNoTracking().OrderByDescending(m => m.JoinedAt).Take(take).ToList();
+
+    public static List<Member> Search(GymDbContext db, string? q, int limit = 500)
+    {
+        var query = db.Members.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var s = q.Trim().ToLower();
+            query = query.Where(m =>
+                m.FullName.ToLower().Contains(s) ||
+                m.Cnic.ToLower().Contains(s) ||
+                (m.Phone ?? "").Contains(s) ||
+                m.MemberCode.ToLower().Contains(s) ||
+                (m.LockerNo ?? "").ToLower().Contains(s));
+        }
+        return query.OrderByDescending(m => m.JoinedAt).Take(limit).ToList();
+    }
+
+    // ---------- input model + validation ----------
+    public sealed class MemberInput
+    {
+        public string FullName { get; set; } = "";
+        public string Cnic { get; set; } = "";
+        public string Phone { get; set; } = "";
+        public string Address { get; set; } = "";
+        public DateOnly JoiningDate { get; set; }
+        public DateOnly ExpiryDate { get; set; }
+        public string Plan { get; set; } = "Monthly";
+        public decimal Amount { get; set; }
+        public string Payment { get; set; } = "Cash";
+        public string ReceivedBy { get; set; } = "";
+        public string Locker { get; set; } = "";
+        public int RunMinutes { get; set; }
+        public string? PhotoUrl { get; set; }
+        public string Status { get; set; } = "active";
+    }
+
+    public static string? Validate(MemberInput i)
+    {
+        if (string.IsNullOrWhiteSpace(i.FullName)) return "Full name is required";
+        if (!CnicRx.IsMatch(i.Cnic)) return "CNIC format must be 35202-1234567-1";
+        if (string.IsNullOrWhiteSpace(i.Phone)) return "Phone number is required";
+        if (!Plans.Contains(i.Plan)) return "Choose a valid membership plan";
+        if (!RunMinutes.Contains(i.RunMinutes)) return "Running machine minutes must be 0, 15, 30 or 60";
+        if (i.Amount < 0) return "Amount paid cannot be negative";
+        return null;
+    }
+
+    public static string? Duplicate(GymDbContext db, MemberInput i, Guid? editId)
+    {
+        var ex = editId ?? Guid.Empty;
+        if (db.Members.Any(m => m.Phone == i.Phone && m.Id != ex))
+            return "This phone number is already registered";
+        if (db.Members.Any(m => m.Cnic == i.Cnic && m.Id != ex))
+            return "This CNIC is already registered";
+        return null;
+    }
+
+    public static int MonthsFor(string plan) => plan switch
+    {
+        "3 Months" => 3,
+        "6 Months" => 6,
+        "Year" => 12,
+        _ => 1,
+    };
+
+    // ---------- writes ----------
+    public static Member Create(GymDbContext db, MemberInput i)
+    {
+        var max = 0;
+        foreach (var c in db.Members.Select(m => m.MemberCode).ToList())
+        {
+            if (int.TryParse(c.Replace("GYM-", ""), out var v) && v > max) max = v;
+        }
+        var m = new Member
+        {
+            Id = Guid.NewGuid(),
+            MemberCode = $"GYM-{max + 1:0000}",
+            JoinedAt = DateTime.UtcNow,
+        };
+        Apply(m, i);
+        db.Members.Add(m);
+        db.SaveChanges();
+        return m;
+    }
+
+    public static void Update(GymDbContext db, Guid id, MemberInput i)
+    {
+        var m = db.Members.Find(id) ?? throw new InvalidOperationException("Member not found");
+        Apply(m, i);
+        db.SaveChanges();
+    }
+
+    private static void Apply(Member m, MemberInput i)
+    {
+        m.FullName = i.FullName.Trim();
+        m.Cnic = i.Cnic.Trim();
+        m.Phone = i.Phone.Trim();
+        m.Address = string.IsNullOrWhiteSpace(i.Address) ? null : i.Address.Trim();
+        m.JoiningDate = i.JoiningDate;
+        m.ExpiryDate = i.ExpiryDate;
+        m.MembershipType = i.Plan;
+        m.AmountPaid = i.Amount;
+        m.PaymentMethod = i.Payment;
+        m.ReceivedBy = string.IsNullOrWhiteSpace(i.ReceivedBy) ? null : i.ReceivedBy.Trim();
+        m.LockerNo = string.IsNullOrWhiteSpace(i.Locker) ? null : i.Locker.Trim();
+        m.RunningMinutes = i.RunMinutes;
+        m.PhotoUrl = i.PhotoUrl;
+        m.Status = i.Status;
+    }
+
+}
+
